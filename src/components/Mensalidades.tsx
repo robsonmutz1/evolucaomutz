@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Pencil } from 'lucide-react';
 import { ParcelasExtras } from './ParcelasExtras';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -12,7 +13,7 @@ import { brl, formatData, formatMes, type Aluno } from '@/lib/alunos';
 import { dataBrasilia } from '@/lib/pedagogico';
 import { caixaQuery, salvarContaCaixa } from '@/lib/caixa.functions';
 import { imprimirReciboMensalidade } from './reciboMensalidade';
-import { rotuloForma, emAtraso, valorParaBaixa, valorComDesconto, gerarParcelas, rotuloParcela, vencimentoNoMes, type Parcela } from '@/lib/mensalidades';
+import { rotuloForma, emAtraso, valorParaBaixa, valorComDesconto, regraDesconto, gerarParcelas, rotuloParcela, vencimentoNoMes, type Parcela } from '@/lib/mensalidades';
 import { alterarMensalidades, baixarMensalidade, estornarMensalidade, gerarMensalidades, mensalidadesQuery, situacaoMensalidades, opcoesPagamentoQuery, criarOpcaoPagamento } from '@/lib/mensalidades.functions';
 
 const tone = { aberta: 'bg-accent text-accent-foreground', atraso: 'bg-destructive/15 text-destructive', paga: 'bg-primary/15 text-primary', cancelada: 'bg-muted text-muted-foreground' };
@@ -36,7 +37,7 @@ export function BaixaForm({ p, aluno, onDone }: { p: Parcela; aluno?: Aluno | un
   const [data, setData] = useState(hoje);
   const [valorManual, setValor] = useState<string | null>(null);
   const valor = valorManual ?? String(valorParaBaixa(p, aluno, data));
-  const comDesconto = aluno ? valorComDesconto(p, aluno) : p.valor;
+  const comDesconto = aluno ? valorComDesconto(p, regraDesconto(p, aluno)) : p.valor;
   const { data: opcoes } = useSuspenseQuery(opcoesPagamentoQuery);
   const qc = useQueryClient();
   const criarOpcao = useServerFn(criarOpcaoPagamento);
@@ -47,7 +48,9 @@ export function BaixaForm({ p, aluno, onDone }: { p: Parcela; aluno?: Aluno | un
   const principal = contas.find((c) => c.nome.trim().toLowerCase() === 'principal');
   const [forma, setForma] = useState(formas.find((f) => f.toLowerCase() === 'boleto') ?? formas[0] ?? 'Boleto');
   const [banco, setBanco] = useState(bancos.find((b) => b.toLowerCase() === 'cora') ?? 'nenhum');
-  const [conta, setConta] = useState(principal?.id ?? 'principal');
+  const cora = contas.find((c) => c.nome.trim().toLowerCase() === 'cora');
+  const [conta, setConta] = useState(cora?.id ?? principal?.id ?? 'principal');
+  const [recibo, setRecibo] = useState<Parameters<typeof imprimirReciboMensalidade>[2] | null>(null);
   const adicionar = async (tipo: 'forma' | 'banco') => {
     const nome = window.prompt(tipo === 'forma' ? 'Nova forma de pagamento' : 'Novo banco / maquininha')?.trim();
     if (!nome) return;
@@ -73,12 +76,16 @@ export function BaixaForm({ p, aluno, onDone }: { p: Parcela; aluno?: Aluno | un
     <div className="space-y-1"><Label>Conta do caixa</Label><Select value={conta} onValueChange={(v) => v === '__nova' ? void adicionarConta() : setConta(v)}><SelectTrigger aria-label="Conta do caixa"><SelectValue /></SelectTrigger><SelectContent ordenar>{!principal && <SelectItem value="principal">Principal</SelectItem>}{contas.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}<SelectItem value="nenhuma">Sem conta</SelectItem><SelectItem value="__nova">+ Nova conta</SelectItem></SelectContent></Select></div>
     <div className="flex items-end gap-2"><Button type="button" disabled={saving} onClick={async () => {
       setSaving(true);
-      const janela = window.open('', '_blank');
       try { const contaId = conta === 'nenhuma' ? null : conta === 'principal' ? await novaConta('Principal') : conta; await baixar({ data: { id: p.id, data, valor: Number(valor), forma, banco: banco === 'nenhum' ? '' : banco, conta_id: contaId } });
-        imprimirReciboMensalidade(p, aluno, { data, valor: Number(valor), forma, banco: banco === 'nenhum' ? '' : banco, conta: contas.find((c) => c.id === contaId)?.nome ?? (contaId ? 'Principal' : null) }, janela);
-        await refresh(); toast.success('Baixa registrada, lançada no Financeiro e recibo gerado'); onDone(); }
-      catch (e) { janela?.close(); toast.error(e instanceof Error ? e.message : 'Não foi possível dar baixa.'); } finally { setSaving(false); }
+        setRecibo({ data, valor: Number(valor), forma, banco: banco === 'nenhum' ? '' : banco, conta: contas.find((c) => c.id === contaId)?.nome ?? (contaId ? 'Principal' : null) });
+        await refresh(); toast.success('Baixa registrada e lançada no Financeiro'); }
+      catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível dar baixa.'); } finally { setSaving(false); }
     }}>{saving ? 'Salvando…' : 'Confirmar baixa'}</Button><Button type="button" variant="ghost" onClick={onDone}>Voltar</Button></div>
+    <Dialog open={!!recibo} onOpenChange={(o) => { if (!o) { setRecibo(null); onDone(); } }}>
+      <DialogContent><DialogHeader><DialogTitle>Baixa registrada</DialogTitle><DialogDescription>Deseja imprimir o comprovante agora? Você também pode imprimir depois pelo botão Recibo da parcela.</DialogDescription></DialogHeader>
+        <DialogFooter><Button type="button" variant="outline" onClick={() => { setRecibo(null); onDone(); }}>Imprimir depois</Button><Button type="button" onClick={() => { if (recibo) imprimirReciboMensalidade(p, aluno, recibo); setRecibo(null); onDone(); }}>Imprimir comprovante</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 
@@ -206,7 +213,7 @@ export function PainelMensalidades({ alunos }: { alunos: Aluno[] }) {
     if (sit === 'atraso' ? !emAtraso(p, hoje) : sit !== 'todas' && p.situacao !== sit) return false;
     const d = p.situacao === 'paga' ? p.data_pagamento ?? p.vencimento : p.vencimento;
     if (de && d < de) return false; if (ate && d > ate) return false;
-    if (q) { const a = porId.get(p.aluno_id); if (!a || !(a.nome.toLowerCase().includes(q) || a.codigo.includes(q))) return false; }
+    if (q) { const a = porId.get(p.aluno_id); if (!a || ![a.nome, a.codigo, a.responsavel, a.outro_responsavel].some((t) => (t ?? '').toLowerCase().includes(q))) return false; }
     return true;
   }).slice(0, 500);
   const soma = (f: (p: Parcela) => boolean, v: (p: Parcela) => number) => brl(Math.round(todas.filter(f).reduce((s, p) => s + v(p), 0) * 100) / 100);
@@ -221,7 +228,7 @@ export function PainelMensalidades({ alunos }: { alunos: Aluno[] }) {
       <div className="space-y-1"><Label>Situação</Label><Select value={sit} onValueChange={(v) => setSit(v as typeof sit)}><SelectTrigger aria-label="Situação" className="w-40"><SelectValue /></SelectTrigger><SelectContent ordenar><SelectItem value="aberta">Em aberto</SelectItem><SelectItem value="atraso">Em atraso</SelectItem><SelectItem value="paga">Pagas</SelectItem><SelectItem value="cancelada">Canceladas</SelectItem><SelectItem value="todas">Todas</SelectItem></SelectContent></Select></div>
       <div className="space-y-1"><Label>De</Label><Input aria-label="De" type="date" value={de} onChange={(e) => setDe(e.target.value)} /></div>
       <div className="space-y-1"><Label>Até</Label><Input aria-label="Até" type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
-      <div className="min-w-48 flex-1 space-y-1"><Label>Aluno</Label><Input aria-label="Buscar aluno" placeholder="Nome ou código" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
+      <div className="min-w-48 flex-1 space-y-1"><Label>Aluno</Label><Input aria-label="Buscar aluno" placeholder="Aluno, responsável ou código" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
     </div>
     <div className="overflow-x-auto rounded-lg border"><table className="w-full text-sm">
       <thead className="bg-muted/50 text-left"><tr><th className="p-2">Aluno</th><th className="p-2">Item</th><th className="p-2">Referência</th><th className="p-2">Vencimento</th><th className="p-2">Valor</th><th className="p-2">Situação</th><th className="p-2">Pagamento</th><th className="p-2" /></tr></thead>

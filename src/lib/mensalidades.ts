@@ -70,9 +70,17 @@ export function valorComAtraso(valor: number, vencimento: string, dataPagamento:
   return Math.round(c + c * 0.02 + c * 0.01 * dias / 30) / 100;
 }
 /** Shared settlement suggestion: the contracted discount deadline includes early payments. */
-export function valorParaBaixa(p: Pick<Parcela, 'tipo' | 'referencia' | 'valor' | 'vencimento'>, a: Parameters<typeof valorSugerido>[1] | undefined, dataPagamento: string): number {
+type RegraDesconto = Parameters<typeof valorSugerido>[1] & { valorMensal?: number | null };
+/** Effective discount rule: the configured one, or — when none is set — the contracted monthly value (below the installment) until the day before the due date. */
+export function regraDesconto(p: Pick<Parcela, 'valor' | 'vencimento'>, a: RegraDesconto): Parameters<typeof valorSugerido>[1] {
+  if (a.desconto && a.diaLimiteDesconto) return a;
+  const vm = Number(a.valorMensal ?? 0), dia = Number(p.vencimento.slice(8, 10)) - 1;
+  if (vm > 0 && vm < p.valor && dia >= 1) return { descontoTipo: 'valor', desconto: Math.round((p.valor - vm) * 100) / 100, diaLimiteDesconto: dia };
+  return a;
+}
+export function valorParaBaixa(p: Pick<Parcela, 'tipo' | 'referencia' | 'valor' | 'vencimento'>, a: RegraDesconto | undefined, dataPagamento: string): number {
   if (!dataPagamento) return p.valor;
-  const descontado = a ? valorSugerido(p, a, dataPagamento) : p.valor;
+  const descontado = a ? valorSugerido(p, regraDesconto(p, a), dataPagamento) : p.valor;
   if (descontado < p.valor) return descontado;
   return valorComAtraso(p.valor, p.vencimento, dataPagamento);
 }

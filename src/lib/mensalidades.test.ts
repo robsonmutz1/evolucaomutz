@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diaSeguinteAoDesconto, gerarParcelas, gerarParcelasExtras, valorSugerido, valorParaBaixa, valorComDesconto, vencimentoNoMes, origensDosUltimos } from './mensalidades';
+import { diaSeguinteAoDesconto, gerarParcelas, gerarParcelasExtras, valorSugerido, valorParaBaixa, valorComDesconto, regraDesconto, vencimentoNoMes, origensDosUltimos } from './mensalidades';
 const desc = { descontoTipo: 'percentual' as const, desconto: 10, diaLimiteDesconto: 5 };
 describe('mensalidades', () => {
   it('adiciona parcelas de outro curso sem substituir as mensalidades de informática de 150', () => {
@@ -71,4 +71,12 @@ d2('juros de atraso', () => {
   i2('sem atraso mantém valor', () => e2(vca(150, '2026-10-10', '2026-10-10')).toBe(150));
   i2('2% multa + 1% ao mês pro rata', () => e2(vca(150, '2026-10-10', '2026-11-09')).toBe(154.5));
   i2('um dia de atraso', () => e2(vca(100, '2026-10-10', '2026-10-11')).toBe(102.03));
+  it('sem desconto configurado, usa o valor mensal contratado até a véspera do vencimento', () => {
+    const p = { tipo: 'mensalidade' as const, referencia: '2026-12', vencimento: '2026-12-16', valor: 200 };
+    const a = { descontoTipo: 'percentual' as const, desconto: 0, diaLimiteDesconto: 0, valorMensal: 170 };
+    expect(valorParaBaixa(p, a, '2026-12-02')).toBe(170);
+    expect(valorParaBaixa(p, a, '2026-12-15')).toBe(170);
+    expect(valorParaBaixa(p, a, '2026-12-16')).toBe(200);
+    expect(regraDesconto(p, { ...a, valorMensal: 200 }).desconto).toBe(0);
+  });
 });

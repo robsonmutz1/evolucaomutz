@@ -1,4 +1,5 @@
 import { brl, formatData, formatMes, type Aluno } from '@/lib/alunos';
+import logoAsset from '@/assets/evolmutz-logo.jpg.asset.json';
 import { ESCOLA, porExtenso } from '@/lib/recibo';
 import { rotuloForma, rotuloParcela, type Parcela } from '@/lib/mensalidades';
 
@@ -21,6 +22,7 @@ export function imprimirReciboMensalidade(p: Parcela, aluno: Aluno | undefined, 
 body{font-family:Arial,sans-serif;color:#111;max-width:760px;margin:32px auto;padding:0 24px;font-size:14px}h1{text-align:center;font-size:22px;letter-spacing:2px;margin:8px 0 24px}
 .box{border:1px solid #333;padding:10px 14px;margin-bottom:14px}.box small{display:block;color:#555;font-size:11px;text-transform:uppercase}table{width:100%;border-collapse:collapse;margin:12px 0}td{border:1px solid #333;padding:8px}td:last-child{text-align:right;white-space:nowrap;width:130px}
 tfoot td{font-weight:bold}.sign{display:flex;gap:40px;margin-top:70px}.sign div{flex:1;border-top:1px solid #111;text-align:center;padding-top:6px;font-size:12px}@media print{button{display:none}}</style></head><body>
+<div style="text-align:center"><img src="${new URL(logoAsset.url, window.location.origin).href}" alt="${ESCOLA.nome}" style="max-height:90px;max-width:260px"></div>
 <h1>RECIBO</h1>
 <div class="box"><small>Escola</small><strong>${ESCOLA.nome}</strong> · CNPJ ${ESCOLA.cnpj}<br>${ESCOLA.endereco} · CEP ${ESCOLA.cep} · ${ESCOLA.cidade}</div>
 <div class="box"><small>Aluno</small><strong>${esc(aluno ? `${aluno.codigo} ${aluno.nome}` : '—')}</strong>${aluno?.curso ? ` · Curso: ${esc(aluno.curso)}` : ''}${aluno?.responsavel ? `<br>Responsável: ${esc(aluno.responsavel)}` : ''}</div>
