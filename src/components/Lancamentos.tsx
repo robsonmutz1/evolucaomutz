@@ -137,7 +137,7 @@ export function Lancamentos() {
               {dia.lancamentos.map((l) => (
             <TableRow key={l.id}>
               <TableCell className="sticky left-0 z-10 whitespace-nowrap bg-background font-medium">{(l.data_lancamento??`${l.mes}-01`).split('-').reverse().join('/')}</TableCell>
-              <TableCell className={l.tipo === "entrada" ? "text-success" : "text-destructive"}>{l.tipo === "entrada" ? "Entrada" : "Saída"}</TableCell>
+              <TableCell className={l.tipo === "entrada" ? "text-primary" : "text-destructive"}>{l.tipo === "entrada" ? "Entrada" : "Saída"}</TableCell>
               <TableCell>{l.grupo || "—"}</TableCell><TableCell className="font-medium">{l.categoria}</TableCell><TableCell>{l.descricao || "—"}{(contaNome(l.conta_id)||(l.aluno_id&&responsaveis.get(l.aluno_id)))&&<span className="block text-xs text-muted-foreground">{l.aluno_id&&responsaveis.get(l.aluno_id)}{l.aluno_id&&responsaveis.get(l.aluno_id)&&contaNome(l.conta_id)?' | ':''}{contaNome(l.conta_id)&&<>Conta: {contaNome(l.conta_id)}</>}</span>}</TableCell>
               <TableCell className="text-right tabular-nums">{brl(l.valor)}</TableCell>
               <TableCell className="whitespace-nowrap text-right">
