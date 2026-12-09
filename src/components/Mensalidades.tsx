@@ -12,8 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { brl, formatData, formatMes, type Aluno } from '@/lib/alunos';
 import { dataBrasilia } from '@/lib/pedagogico';
 import { caixaQuery, salvarContaCaixa } from '@/lib/caixa.functions';
+import { lancamentosQuery } from '@/lib/lancamentos.functions';
 import { imprimirReciboMensalidade } from './reciboMensalidade';
-import { rotuloForma, emAtraso, valorParaBaixa, valorComDesconto, regraDesconto, gerarParcelas, rotuloParcela, vencimentoNoMes, type Parcela } from '@/lib/mensalidades';
+import { compararParcelas, rotuloForma, emAtraso, valorParaBaixa, valorComDesconto, regraDesconto, gerarParcelas, rotuloParcela, vencimentoNoMes, type Parcela } from '@/lib/mensalidades';
 import { alterarMensalidades, baixarMensalidade, estornarMensalidade, gerarMensalidades, mensalidadesQuery, situacaoMensalidades, opcoesPagamentoQuery, criarOpcaoPagamento } from '@/lib/mensalidades.functions';
 
 const tone = { aberta: 'bg-accent text-accent-foreground', atraso: 'bg-destructive/15 text-destructive', paga: 'bg-primary/15 text-primary', cancelada: 'bg-muted text-muted-foreground' };
@@ -26,6 +27,11 @@ function Selo({ p }: { p: Parcela }) {
 function useRefresh() {
   const c = useQueryClient();
   return () => Promise.all(['mensalidades', 'lancamentos', 'caixa', 'faturamento'].map((k) => c.invalidateQueries({ queryKey: ['school', k] })));
+}
+
+function useHorariosBaixas() {
+  const { data } = useSuspenseQuery(lancamentosQuery);
+  return useMemo(() => new Map(data.flatMap(l => l.id && l.created_at ? [[l.id, l.created_at] as const] : [])), [data]);
 }
 
 /** Inline payment form: records the installment as an income entry in Financeiro. */
@@ -106,7 +112,8 @@ function Desfazer({ p }: { p: Parcela }) {
 /** Student financial tab: generate, bulk edit/cancel/delete and settle installments. */
 export function AlunoMensalidades({ aluno, abrirExtras = false }: { aluno: Aluno; abrirExtras?: boolean }) {
   const { data: todas } = useSuspenseQuery(mensalidadesQuery);
-  const parcelas = useMemo(() => todas.filter((p) => p.aluno_id === aluno.id).sort((a, b) => (a.tipo === b.tipo ? a.vencimento.localeCompare(b.vencimento) : a.tipo === 'matricula' ? -1 : 1)), [todas, aluno.id]);
+  const horarios = useHorariosBaixas();
+  const parcelas = useMemo(() => todas.filter((p) => p.aluno_id === aluno.id).sort((a, b) => compararParcelas(a, b, horarios)), [todas, aluno.id, horarios]);
   const gerar = useServerFn(gerarMensalidades);
   const alterar = useServerFn(alterarMensalidades);
   const situacao = useServerFn(situacaoMensalidades);
@@ -201,6 +208,7 @@ function Card({ label, value }: { label: string; value: string }) {
 /** All students' installments with filters, for the Mensalidades page. */
 export function PainelMensalidades({ alunos }: { alunos: Aluno[] }) {
   const { data: todas } = useSuspenseQuery(mensalidadesQuery);
+  const horarios = useHorariosBaixas();
   const hoje = dataBrasilia();
   const [sit, setSit] = useState<'aberta' | 'atraso' | 'paga' | 'cancelada' | 'todas'>('aberta');
   const [de, setDe] = useState('');
@@ -215,7 +223,7 @@ export function PainelMensalidades({ alunos }: { alunos: Aluno[] }) {
     if (de && d < de) return false; if (ate && d > ate) return false;
     if (q) { const a = porId.get(p.aluno_id); if (!a || ![a.nome, a.codigo, a.responsavel, a.outro_responsavel].some((t) => (t ?? '').toLowerCase().includes(q))) return false; }
     return true;
-  }).slice(0, 500);
+  }).sort((a, b) => compararParcelas(a, b, horarios)).slice(0, 500);
   const soma = (f: (p: Parcela) => boolean, v: (p: Parcela) => number) => brl(Math.round(todas.filter(f).reduce((s, p) => s + v(p), 0) * 100) / 100);
   const mes = hoje.slice(0, 7);
   return <div className="space-y-4">

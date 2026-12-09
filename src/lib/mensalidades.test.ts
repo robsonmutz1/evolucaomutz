@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { diaSeguinteAoDesconto, gerarParcelas, gerarParcelasExtras, valorSugerido, valorParaBaixa, valorComDesconto, regraDesconto, vencimentoNoMes, origensDosUltimos } from './mensalidades';
+import { compararParcelas, type Parcela, diaSeguinteAoDesconto, gerarParcelas, gerarParcelasExtras, valorSugerido, valorParaBaixa, valorComDesconto, regraDesconto, vencimentoNoMes, origensDosUltimos } from './mensalidades';
 const desc = { descontoTipo: 'percentual' as const, desconto: 10, diaLimiteDesconto: 5 };
 describe('mensalidades', () => {
+  it('ordena pagas pela data e horário da baixa, não pela criação ou vencimento da parcela', () => {
+    const base: Parcela = {id:'a',aluno_id:'aluno',tipo:'mensalidade',parcela:1,referencia:'2026-12',vencimento:'2026-12-16',valor:200,situacao:'paga',data_pagamento:'2026-12-07',valor_pago:170,forma_pagamento:'Boleto',banco:'Cora',conta_id:null,lancamento_id:'l1',observacao:null,created_at:'2026-11-01T00:00:00Z'};
+    const rows: Parcela[] = [base, {...base,id:'z',lancamento_id:'l2',created_at:'2026-10-01T00:00:00Z'}, {...base,id:'b',data_pagamento:'2026-12-08'}, {...base,id:'aberta',situacao:'aberta',data_pagamento:null}, {...base,id:'aberta-antiga',situacao:'aberta',data_pagamento:null,vencimento:'2026-11-16'}];
+    const horarios = new Map([['l1','2026-12-07T15:00:00Z'],['l2','2026-12-07T16:00:00Z']]);
+    expect(rows.sort((a,b)=>compararParcelas(a,b,horarios)).map(p=>p.id)).toEqual(['b','z','a','aberta-antiga','aberta']);
+  });
   it('adiciona parcelas de outro curso sem substituir as mensalidades de informática de 150', () => {
     const original = gerarParcelas({ primeiraCobranca: '2026-11', qtd: 3, dia: 11, valor: 150 });
     const extras = gerarParcelasExtras({ primeiroVencimento: '2026-11-16', qtd: 2, valor: 80 });

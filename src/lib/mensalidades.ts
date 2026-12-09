@@ -10,6 +10,18 @@ export type Parcela = {
 };
 export type NovaParcela = Pick<Parcela, 'tipo' | 'parcela' | 'referencia' | 'vencimento' | 'valor'>;
 
+/** Paid rows use the linked income's creation time, never the installment creation or edit time. */
+export function compararParcelas(a: Parcela, b: Parcela, horarios: ReadonlyMap<string, string>) {
+  if (a.situacao === 'paga' && b.situacao === 'paga') {
+    return (b.data_pagamento ?? '').localeCompare(a.data_pagamento ?? '')
+      || (horarios.get(b.lancamento_id ?? '') ?? '').localeCompare(horarios.get(a.lancamento_id ?? '') ?? '')
+      || a.id.localeCompare(b.id);
+  }
+  if (a.situacao === 'paga') return -1;
+  if (b.situacao === 'paga') return 1;
+  return a.vencimento.localeCompare(b.vencimento) || a.id.localeCompare(b.id);
+}
+
 /** Extra tuition is a separate schedule; never changes the original contract or charges enrollment again. */
 export function gerarParcelasExtras(i: { primeiroVencimento: string; qtd: number; valor: number }): NovaParcela[] {
   const d = new Date(`${i.primeiroVencimento}T12:00:00Z`);

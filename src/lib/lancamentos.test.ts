@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { filtrarPorTipo, lancamentosPorDia, responsaveisPorAluno, totalPorTipo, validarLancamento } from './lancamentos';
+import { compararLancamentos, filtrarPorTipo, lancamentosPorDia, responsaveisPorAluno, totalPorTipo, validarLancamento } from './lancamentos';
 import { dataValida, hojeFinanceiro, nomeChave, tipoPermitido } from './financeiro-cadastros';
 
 const l = (mes: string, tipo: 'entrada' | 'saida', valor: number) => ({ mes, tipo, grupo: '', categoria: 'x', valor, descricao: null });
 
 describe('lancamentos', () => {
+  it('mostra a última baixa primeiro dentro do dia, sem usar UUID ou horário de edição', () => {
+    const rows = [
+      {...l('2026-12','entrada',150), id:'a',data_lancamento:'2026-12-07',created_at:'2026-12-07T15:00:00Z',updated_at:'2026-12-09T18:00:00Z'},
+      {...l('2026-12','entrada',170), id:'z',data_lancamento:'2026-12-07',created_at:'2026-12-07T16:00:00Z'},
+      {...l('2026-12','entrada',200), id:'b',data_lancamento:'2026-12-08',created_at:'2026-12-08T10:00:00Z'},
+    ];
+    expect([...rows].sort(compararLancamentos).map(l=>l.id)).toEqual(['b','z','a']);
+    expect([...rows].sort((a,b)=>compararLancamentos(a,b,true)).map(l=>l.id)).toEqual(['z','a','b']);
+  });
   it('associa somente o primeiro responsável pelo id do aluno, sem usar outro responsável', () => {
     const alunos = [
       {id: 'amy', responsavel: ' MARCELA FAÇANHA VIEIRA ', outro_responsavel: 'JOÃO DA SILVA'},

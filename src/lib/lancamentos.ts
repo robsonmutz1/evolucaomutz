@@ -3,6 +3,13 @@ export type Lancamento = {
   conta_id?:string|null; situacao?:'realizado'|'pendente'|'cancelado'|'estornado'; data_pagamento?:string|null; aluno_id?:string|null; referencia_mensalidade?:string|null; transferencia_id?:string|null; created_at?:string; updated_at?:string; confirmar_caixa?:boolean;
 };
 
+/** Dates keep their selected direction; within each day the newest record comes first. */
+export function compararLancamentos(a: Lancamento, b: Lancamento, asc = false) {
+  return (a.data_lancamento ?? `${a.mes}-01`).localeCompare(b.data_lancamento ?? `${b.mes}-01`) * (asc ? 1 : -1)
+    || (b.created_at ?? '').localeCompare(a.created_at ?? '')
+    || (a.id ?? '').localeCompare(b.id ?? '');
+}
+
 /** Uses only the primary guardian from the protected student cache. */
 export function responsaveisPorAluno(alunos: readonly { id: string; responsavel: string }[]) {
   return new Map(alunos.map(a => [a.id, a.responsavel.trim().replace(/^[—-]$/, '')]));

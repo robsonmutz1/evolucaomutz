@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { brl, formatMes } from "@/lib/alunos";
-import { filtrarPorTipo, lancamentosPorDia, responsaveisPorAluno, totalPorTipo, type Lancamento } from "@/lib/lancamentos";
+import { compararLancamentos, filtrarPorTipo, lancamentosPorDia, responsaveisPorAluno, totalPorTipo, type Lancamento } from "@/lib/lancamentos";
 import { useStore } from '@/lib/store';
 import { excluirLancamento, lancamentosQuery, salvarLancamento } from "@/lib/lancamentos.functions";
 import { cadastrosFinanceirosQuery, salvarCadastroFinanceiro } from '@/lib/financeiro-cadastros.functions';
@@ -42,7 +42,7 @@ export function Lancamentos() {
   const [busy, setBusy] = useState(false);
   const [de,setDe]=useState(''),[ate,setAte]=useState(''),[fGrupo,setFGrupo]=useState(''),[fCategoria,setFCategoria]=useState(''),[asc,setAsc]=useState(false),[manager,setManager]=useState(false),[fConta,setFConta]=useState('todas'),[fTipo,setFTipo]=useState<'todos'|Lancamento['tipo']>('todos');
   const saveItem=useServerFn(salvarCadastroFinanceiro);
-  const lista = useMemo(() => filtrarPorTipo(data, fTipo).filter((l) => (mes==='todos'||l.mes===mes)&&(!de||(l.data_lancamento??`${l.mes}-01`)>=de)&&(!ate||(l.data_lancamento??`${l.mes}-01`)<=ate)&&(!fGrupo||nomeChave(l.grupo)===nomeChave(fGrupo))&&(!fCategoria||nomeChave(l.categoria)===nomeChave(fCategoria))&&(fConta==='todas'||(fConta==='sem'?!l.conta_id:l.conta_id===fConta))).sort((a,b)=>((a.data_lancamento??`${a.mes}-01`).localeCompare(b.data_lancamento??`${b.mes}-01`))*(asc?1:-1)), [data, mes, de, ate, fGrupo, fCategoria, fConta, fTipo, asc]);
+  const lista = useMemo(() => filtrarPorTipo(data, fTipo).filter((l) => (mes==='todos'||l.mes===mes)&&(!de||(l.data_lancamento??`${l.mes}-01`)>=de)&&(!ate||(l.data_lancamento??`${l.mes}-01`)<=ate)&&(!fGrupo||nomeChave(l.grupo)===nomeChave(fGrupo))&&(!fCategoria||nomeChave(l.categoria)===nomeChave(fCategoria))&&(fConta==='todas'||(fConta==='sem'?!l.conta_id:l.conta_id===fConta))).sort((a,b)=>compararLancamentos(a,b,asc)), [data, mes, de, ate, fGrupo, fCategoria, fConta, fTipo, asc]);
   const usos = useMemo(() => {
     const grupo = new Map<string, number>(), categoria = new Map<string, number>();
     for (const l of data) {
