@@ -23,6 +23,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           aluno_id: string
           created_at?: string
@@ -90,6 +91,7 @@ export type Database = {
           valor_matricula: number | null
           valorMensal: number | null
         }
+        ComputedFields: never
         Insert: {
           bairro?: string
           cep?: string
@@ -185,6 +187,7 @@ export type Database = {
           valor_antigo: number | null
           valor_novo: number | null
         }
+        ComputedFields: never
         Insert: {
           antes?: Json | null
           conferencias_ids?: string[]
@@ -226,6 +229,7 @@ export type Database = {
           saldo_sistema: number
           status: string
         }
+        ComputedFields: never
         Insert: {
           conta_id?: string | null
           criado_em?: string
@@ -275,6 +279,7 @@ export type Database = {
           tipo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ativa?: boolean
           criado_em?: string
@@ -316,6 +321,7 @@ export type Database = {
           valor_pago: number | null
           vencimento: string
         }
+        ComputedFields: never
         Insert: {
           categoria?: string
           conta_id?: string | null
@@ -380,6 +386,7 @@ export type Database = {
           valor_matricula_padrao: number | null
           valor_mensal_padrao: number | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           carga_horaria?: number | null
@@ -413,6 +420,7 @@ export type Database = {
           observacoes: string
           valor: number | null
         }
+        ComputedFields: never
         Insert: {
           consumo_kwh?: number | null
           data_pagamento?: string | null
@@ -450,6 +458,7 @@ export type Database = {
           unidade: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           entradas_base?: number | null
           mes: string
@@ -473,6 +482,7 @@ export type Database = {
           nome: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -507,6 +517,7 @@ export type Database = {
           nome: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -535,6 +546,7 @@ export type Database = {
           tipo: string
           valor: number | null
         }
+        ComputedFields: never
         Insert: {
           categoria?: string
           created_at?: string
@@ -568,6 +580,7 @@ export type Database = {
           hora_inicio: string | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           descricao: string
@@ -607,6 +620,7 @@ export type Database = {
           updated_at: string
           valor: number
         }
+        ComputedFields: never
         Insert: {
           aluno_id?: string | null
           caixa_owner_id?: string | null
@@ -672,6 +686,7 @@ export type Database = {
           lead_id: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           descricao: string
@@ -722,6 +737,7 @@ export type Database = {
           visita_reagendamentos: number
           visita_status: string | null
         }
+        ComputedFields: never
         Insert: {
           aluno_id?: string | null
           consultor_responsavel?: string | null
@@ -796,6 +812,7 @@ export type Database = {
           turma_id: string | null
           valor_mensal: number | null
         }
+        ComputedFields: never
         Insert: {
           aluno_id: string
           created_at?: string
@@ -873,6 +890,7 @@ export type Database = {
           valor_pago: number | null
           vencimento: string
         }
+        ComputedFields: never
         Insert: {
           aluno_id: string
           banco?: string | null
@@ -942,6 +960,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -964,6 +983,7 @@ export type Database = {
           nome: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -991,6 +1011,7 @@ export type Database = {
           prestador_id: string
           valor_hora: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data: string
@@ -1038,6 +1059,7 @@ export type Database = {
           prestador_id: string
           valor: number | null
         }
+        ComputedFields: never
         Insert: {
           horas?: number | null
           horas_conferidas?: number | null
@@ -1069,7 +1091,7 @@ export type Database = {
       prestador_pagamentos: {
         Row: {
           data_pagamento: string
-          extras: Json
+          extras: NonNullable<Json>
           id: string
           lancamento_id: string
           mes: string
@@ -1079,9 +1101,10 @@ export type Database = {
           valor: number
           valor_aulas: number | null
         }
+        ComputedFields: never
         Insert: {
           data_pagamento: string
-          extras?: Json
+          extras?: NonNullable<Json>
           id?: string
           lancamento_id: string
           mes: string
@@ -1093,7 +1116,7 @@ export type Database = {
         }
         Update: {
           data_pagamento?: string
-          extras?: Json
+          extras?: NonNullable<Json>
           id?: string
           lancamento_id?: string
           mes?: string
@@ -1129,6 +1152,7 @@ export type Database = {
           nome: string
           valor_hora: number
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           cpf?: string | null
@@ -1160,6 +1184,7 @@ export type Database = {
           observacoes: string | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           codigo: string
           created_at?: string
@@ -1207,6 +1232,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -1258,7 +1284,7 @@ export type Database = {
       conta_pagar_estornar: { Args: { p_id: string }; Returns: undefined }
       crm_chave_telefone: { Args: { numero: string }; Returns: string }
       crm_consultores: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           nome: string
@@ -1279,7 +1305,7 @@ export type Database = {
         Returns: string
       }
       faturamento_listar: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           entradas_atual: number
           entradas_base: number
@@ -1296,7 +1322,7 @@ export type Database = {
         Returns: number
       }
       financeiro_nome_chave: { Args: { n: string }; Returns: string }
-      has_owner_access: { Args: never; Returns: boolean }
+      has_owner_access: { Args: Record<PropertyKey, never>; Returns: boolean }
       mensalidade_baixar: {
         Args: {
           p_banco: string
@@ -1315,6 +1341,16 @@ export type Database = {
           p_descricao: string
           p_lote: string
           p_parcelas: Json
+        }
+        Returns: number
+      }
+      mensalidades_baixar_lote: {
+        Args: {
+          p_banco: string
+          p_conta: string
+          p_data: string
+          p_forma: string
+          p_itens: Json
         }
         Returns: number
       }

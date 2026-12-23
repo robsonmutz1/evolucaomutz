@@ -9,16 +9,24 @@ export interface DadosRecibo { data: string; valor: number; forma: string; banco
 
 /** Printable receipt for a settled installment, handed to whoever paid. */
 export function imprimirReciboMensalidade(p: Parcela, aluno: Aluno | undefined, d: DadosRecibo, target?: Window | null) {
+  imprimirReciboMensalidades([p], aluno, d, target);
+}
+
+/** Printable receipt for one or more installments settled together. */
+export function imprimirReciboMensalidades(parcelas: Parcela[], aluno: Aluno | undefined, d: DadosRecibo, target?: Window | null) {
+  if (!parcelas.length) return;
   const w = target ?? window.open('', '_blank');
   if (!w) return;
   const pagador = aluno?.responsavel?.trim() || aluno?.nome || '';
-  const diferenca = Math.round((d.valor - p.valor) * 100) / 100;
-  const linhas = [`<tr><td>${esc(rotuloParcela(p))} · referência ${formatMes(p.referencia)} · vencimento ${formatData(p.vencimento)}${p.observacao?.startsWith('Curso extra: ') ? ` · ${esc(p.observacao)}` : ''}</td><td>${brl(p.valor)}</td></tr>`];
+  const totalOriginal = Math.round(parcelas.reduce((s, p) => s + p.valor, 0) * 100) / 100;
+  const diferenca = Math.round((d.valor - totalOriginal) * 100) / 100;
+  const linhas = parcelas.map((p) => `<tr><td>${esc(rotuloParcela(p))} · referência ${formatMes(p.referencia)} · vencimento ${formatData(p.vencimento)}${p.observacao?.startsWith('Curso extra: ') ? ` · ${esc(p.observacao)}` : ''}</td><td>${brl(p.valor)}</td></tr>`);
   if (diferenca < 0) linhas.push(`<tr><td>Desconto concedido</td><td>- ${brl(-diferenca)}</td></tr>`);
   if (diferenca > 0) linhas.push(`<tr><td>Multa e juros por atraso</td><td>${brl(diferenca)}</td></tr>`);
   const recebido = [rotuloForma(d.forma), d.banco, d.conta ? `Conta: ${d.conta}` : ''].filter(Boolean).map((x) => esc(String(x))).join(' · ');
+  const tituloRef = parcelas.length === 1 ? parcelas[0]!.referencia : `${parcelas.length}-parcelas`;
   w.document.open();
-  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo ${esc(aluno?.nome ?? '')} ${p.referencia}</title><style>
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Recibo ${esc(aluno?.nome ?? '')} ${tituloRef}</title><style>
 body{font-family:Arial,sans-serif;color:#111;max-width:760px;margin:32px auto;padding:0 24px;font-size:14px}h1{text-align:center;font-size:22px;letter-spacing:2px;margin:8px 0 24px}
 .box{border:1px solid #333;padding:10px 14px;margin-bottom:14px}.box small{display:block;color:#555;font-size:11px;text-transform:uppercase}table{width:100%;border-collapse:collapse;margin:12px 0}td{border:1px solid #333;padding:8px}td:last-child{text-align:right;white-space:nowrap;width:130px}
 tfoot td{font-weight:bold}.sign{display:flex;gap:40px;margin-top:70px}.sign div{flex:1;border-top:1px solid #111;text-align:center;padding-top:6px;font-size:12px}@media print{button{display:none}}</style></head><body>

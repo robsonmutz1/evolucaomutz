@@ -13,9 +13,9 @@ import { brl, formatData, formatMes, type Aluno } from '@/lib/alunos';
 import { dataBrasilia } from '@/lib/pedagogico';
 import { caixaQuery, salvarContaCaixa } from '@/lib/caixa.functions';
 import { lancamentosQuery } from '@/lib/lancamentos.functions';
-import { imprimirReciboMensalidade } from './reciboMensalidade';
-import { compararParcelas, rotuloForma, emAtraso, valorParaBaixa, valorComDesconto, regraDesconto, gerarParcelas, rotuloParcela, vencimentoNoMes, type Parcela } from '@/lib/mensalidades';
-import { alterarMensalidades, baixarMensalidade, estornarMensalidade, gerarMensalidades, mensalidadesQuery, situacaoMensalidades, opcoesPagamentoQuery, criarOpcaoPagamento } from '@/lib/mensalidades.functions';
+import { imprimirReciboMensalidade, imprimirReciboMensalidades } from './reciboMensalidade';
+import { compararParcelas, distribuirValorLote, rotuloForma, emAtraso, valorParaBaixa, valorComDesconto, regraDesconto, gerarParcelas, rotuloParcela, vencimentoNoMes, type Parcela } from '@/lib/mensalidades';
+import { alterarMensalidades, baixarMensalidade, baixarMensalidadesLote, estornarMensalidade, gerarMensalidades, mensalidadesQuery, situacaoMensalidades, opcoesPagamentoQuery, criarOpcaoPagamento } from '@/lib/mensalidades.functions';
 
 const tone = { aberta: 'bg-accent text-accent-foreground', atraso: 'bg-destructive/15 text-destructive', paga: 'bg-primary/15 text-primary', cancelada: 'bg-muted text-muted-foreground' };
 function Selo({ p }: { p: Parcela }) {
@@ -95,6 +95,69 @@ export function BaixaForm({ p, aluno, onDone }: { p: Parcela; aluno?: Aluno | un
   </div>;
 }
 
+/** Bulk payment form: settles 2+ selected open installments in one transaction. */
+function BaixaLoteForm({ parcelas, onSettled, onCancel }: { parcelas: Parcela[]; onSettled: (recibo: { parcelas: Parcela[]; dados: Parameters<typeof imprimirReciboMensalidades>[2] }) => void; onCancel: () => void }) {
+  const { data: caixa } = useSuspenseQuery(caixaQuery);
+  const { data: opcoes } = useSuspenseQuery(opcoesPagamentoQuery);
+  const baixarLote = useServerFn(baixarMensalidadesLote);
+  const criarOpcao = useServerFn(criarOpcaoPagamento);
+  const salvarConta = useServerFn(salvarContaCaixa);
+  const qc = useQueryClient();
+  const refresh = useRefresh();
+  const totalOriginal = Math.round(parcelas.reduce((s, p) => s + p.valor, 0) * 100) / 100;
+  const [data, setData] = useState(dataBrasilia());
+  const [valor, setValor] = useState(String(totalOriginal));
+  const formas = opcoes.filter((o) => o.tipo === 'forma' && o.ativo).map((o) => o.nome);
+  const bancos = opcoes.filter((o) => o.tipo === 'banco' && o.ativo).map((o) => o.nome);
+  const contas = caixa.contas.filter((c) => c.ativa);
+  const principal = contas.find((c) => c.nome.trim().toLowerCase() === 'principal');
+  const cora = contas.find((c) => c.nome.trim().toLowerCase() === 'cora');
+  const [forma, setForma] = useState(formas.find((f) => f.toLowerCase() === 'boleto') ?? formas[0] ?? 'Boleto');
+  const [banco, setBanco] = useState(bancos.find((b) => b.toLowerCase() === 'cora') ?? 'nenhum');
+  const [conta, setConta] = useState(cora?.id ?? principal?.id ?? 'principal');
+  const [saving, setSaving] = useState(false);
+  const adicionar = async (tipo: 'forma' | 'banco') => {
+    const nome = window.prompt(tipo === 'forma' ? 'Nova forma de pagamento' : 'Novo banco / maquininha')?.trim();
+    if (!nome) return;
+    try { const o = await criarOpcao({ data: { tipo, nome } }); await qc.invalidateQueries({ queryKey: ['school', 'pagamento-opcoes'] }); if (tipo === 'forma') setForma(o.nome); else setBanco(o.nome); toast.success('Opção adicionada'); }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao adicionar'); }
+  };
+  const novaConta = async (nome: string) => {
+    const c = await salvarConta({ data: { nome, tipo: 'banco', saldo_inicial: null, data_saldo_inicial: null, ativa: true } });
+    await qc.invalidateQueries({ queryKey: ['school', 'caixa'] });
+    return (c as { id: string }).id;
+  };
+  const adicionarConta = async () => {
+    const nome = window.prompt('Nome da nova conta do caixa')?.trim();
+    if (!nome) return;
+    try { setConta(await novaConta(nome)); toast.success('Conta criada'); } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao criar conta'); }
+  };
+  return <div className="space-y-3 rounded-lg border bg-card p-3">
+    <div className="text-sm font-medium">Baixa em lote · {parcelas.length} parcelas selecionadas <span className="font-normal text-muted-foreground">(soma original: {brl(totalOriginal)})</span></div>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="space-y-1"><Label>Data do pagamento</Label><Input aria-label="Data do pagamento em lote" type="date" lang="pt-BR" value={data} onChange={(e) => setData(e.target.value)} /></div>
+      <div className="space-y-1"><Label>Valor total recebido (R$)</Label><Input aria-label="Valor total recebido" type="number" step="0.01" value={valor} onChange={(e) => setValor(e.target.value)} /></div>
+      <div className="space-y-1"><Label>Forma</Label><Select value={forma} onValueChange={(v) => v === '__nova' ? void adicionar('forma') : setForma(v)}><SelectTrigger aria-label="Forma de pagamento em lote"><SelectValue /></SelectTrigger><SelectContent ordenar>{[...new Set([...formas.filter((f) => f.toLowerCase() === 'boleto'), ...formas, forma])].map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}<SelectItem value="__nova">+ Adicionar forma</SelectItem></SelectContent></Select></div>
+      <div className="space-y-1"><Label>Banco / maquininha</Label><Select value={banco} onValueChange={(v) => v === '__nova' ? void adicionar('banco') : setBanco(v)}><SelectTrigger aria-label="Banco em lote"><SelectValue /></SelectTrigger><SelectContent ordenar><SelectItem value="nenhum">Não informado</SelectItem>{[...new Set([...bancos.filter((b) => b.toLowerCase() === 'cora'), ...bancos, ...(banco === 'nenhum' ? [] : [banco])])].map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}<SelectItem value="__nova">+ Adicionar banco / maquininha</SelectItem></SelectContent></Select></div>
+      <div className="space-y-1"><Label>Conta do caixa</Label><Select value={conta} onValueChange={(v) => v === '__nova' ? void adicionarConta() : setConta(v)}><SelectTrigger aria-label="Conta do caixa em lote"><SelectValue /></SelectTrigger><SelectContent ordenar>{!principal && <SelectItem value="principal">Principal</SelectItem>}{contas.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}<SelectItem value="nenhuma">Sem conta</SelectItem><SelectItem value="__nova">+ Nova conta</SelectItem></SelectContent></Select></div>
+    </div>
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button type="button" variant="ghost" onClick={onCancel}>Voltar</Button>
+      <Button type="button" disabled={saving} onClick={async () => {
+        setSaving(true);
+        try {
+          const total = Number(valor);
+          const itens = distribuirValorLote(parcelas, total);
+          const contaId = conta === 'nenhuma' ? null : conta === 'principal' ? await novaConta('Principal') : conta;
+          await baixarLote({ data: { itens, data, forma, banco: banco === 'nenhum' ? '' : banco, conta_id: contaId } });
+          onSettled({ parcelas, dados: { data, valor: total, forma, banco: banco === 'nenhum' ? '' : banco, conta: contas.find((c) => c.id === contaId)?.nome ?? (contaId ? 'Principal' : null) } });
+          await refresh(); toast.success(`${parcelas.length} parcelas baixadas e lançadas no Financeiro`);
+        } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível dar baixa em lote.'); } finally { setSaving(false); }
+      }}>{saving ? 'Salvando…' : 'Confirmar baixa'}</Button>
+    </div>
+  </div>;
+}
+
 function Pagamento({ p }: { p: Parcela }) {
   if (p.situacao !== 'paga') return <span className="text-muted-foreground">—</span>;
   return <span>{formatData(p.data_pagamento ?? '')} · {brl(p.valor_pago)} · {rotuloForma(p.forma_pagamento)}{p.banco ? ` · ${p.banco}` : ''}</span>;
@@ -120,12 +183,16 @@ export function AlunoMensalidades({ aluno, abrirExtras = false }: { aluno: Aluno
   const refresh = useRefresh();
   const [sel, setSel] = useState<string[]>([]);
   const [baixa, setBaixa] = useState<string | null>(null);
+  const [baixaLote, setBaixaLote] = useState(false);
+  const [reciboLote, setReciboLote] = useState<{ parcelas: Parcela[]; dados: Parameters<typeof imprimirReciboMensalidades>[2] } | null>(null);
   const [novoValor, setNovoValor] = useState('');
   const [novoDia, setNovoDia] = useState('');
   const [novaData, setNovaData] = useState('');
   const [g, setG] = useState({ primeira: aluno.primeiraCobranca || dataBrasilia().slice(0, 7), qtd: String(aluno.qtdMensalidades || 12), dia: String(aluno.diaVencimento || 10), valor: aluno.valorMensal === null ? '' : String(aluno.valorMensal), matricula: parcelas.some((p) => p.tipo === 'matricula' && p.situacao !== 'cancelada') || !aluno.valor_matricula ? '' : String(aluno.valor_matricula) });
   const [mostrarGerar, setMostrarGerar] = useState(!parcelas.length && !abrirExtras);
   const abertas = parcelas.filter((p) => sel.includes(p.id) && p.situacao !== 'paga');
+  const abertasParaBaixa = abertas.filter((p) => p.situacao === 'aberta');
+  const mostrarBaixaLote = baixaLote && abertasParaBaixa.length >= 2;
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); await refresh(); setSel([]); toast.success(ok); } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro'); } };
   const total = (s: Parcela['situacao']) => parcelas.filter((p) => p.situacao === s).reduce((t, p) => t + (s === 'paga' ? p.valor_pago ?? 0 : p.valor), 0);
 
@@ -157,10 +224,12 @@ export function AlunoMensalidades({ aluno, abrirExtras = false }: { aluno: Aluno
         <Input aria-label="Novo dia em lote" className="w-28" type="number" min={1} max={31} placeholder="Novo dia" value={novoDia} onChange={(e) => setNovoDia(e.target.value)} />
         <Input aria-label="Nova data de vencimento em lote" title="Mesma data para todas as selecionadas" className="w-40" type="date" value={novaData} onChange={(e) => setNovaData(e.target.value)} />
         <Button type="button" size="sm" disabled={!abertas.length || (!novoValor && !novoDia && !novaData)} onClick={() => run(async () => { await alterar({ data: { rows: abertas.filter((p) => p.situacao === 'aberta').map((p) => ({ id: p.id, valor: novoValor ? Number(novoValor) : p.valor, vencimento: novaData || (novoDia && p.tipo === 'mensalidade' ? vencimentoNoMes(p.referencia, Number(novoDia)) : p.vencimento) })) } }); setNovoValor(''); setNovoDia(''); setNovaData(''); }, 'Parcelas alteradas')}>Alterar</Button>
+        <Button type="button" size="sm" disabled={abertasParaBaixa.length < 2} onClick={() => { setBaixa(null); setBaixaLote(true); }}>Dar baixa em lote</Button>
         <Button type="button" size="sm" variant="outline" disabled={!abertas.length} onClick={() => run(() => situacao({ data: { ids: abertas.map((p) => p.id), acao: 'cancelar' } }), 'Parcelas canceladas')}>Cancelar</Button>
         <Button type="button" size="sm" variant="outline" disabled={!abertas.some((p) => p.situacao === 'cancelada')} onClick={() => run(() => situacao({ data: { ids: abertas.map((p) => p.id), acao: 'reabrir' } }), 'Parcelas reabertas')}>Reabrir</Button>
         <Button type="button" size="sm" variant="destructive" disabled={!abertas.length} onClick={() => { if (window.confirm(`Excluir ${abertas.length} parcela(s)? Parcelas pagas não são excluídas.`)) void run(() => situacao({ data: { ids: abertas.map((p) => p.id), acao: 'excluir' } }), 'Parcelas excluídas'); }}>Excluir</Button>
       </div>
+      {mostrarBaixaLote && <BaixaLoteForm key={abertasParaBaixa.map((p) => p.id).join(',')} parcelas={abertasParaBaixa} onSettled={(r) => { setReciboLote(r); setBaixaLote(false); setSel([]); }} onCancel={() => setBaixaLote(false)} />}
       <div className="overflow-x-auto rounded-lg border"><table className="w-full text-sm">
         <thead className="bg-muted/50 text-left"><tr>
           <th className="p-2"><input type="checkbox" aria-label="Selecionar todas" checked={sel.length > 0 && sel.length === parcelas.filter((p) => p.situacao !== 'paga').length} onChange={(e) => setSel(e.target.checked ? parcelas.filter((p) => p.situacao !== 'paga').map((p) => p.id) : [])} /></th>
@@ -168,6 +237,11 @@ export function AlunoMensalidades({ aluno, abrirExtras = false }: { aluno: Aluno
         <tbody className="divide-y">{parcelas.map((p) => <ParcelaLinha key={p.id} p={p} aluno={aluno} sel={sel.includes(p.id)} onSel={(v) => setSel((s) => (v ? [...s, p.id] : s.filter((x) => x !== p.id)))} baixa={baixa === p.id} setBaixa={setBaixa} />)}</tbody>
       </table></div>
     </>}
+    <Dialog open={!!reciboLote} onOpenChange={(o) => { if (!o) setReciboLote(null); }}>
+      <DialogContent><DialogHeader><DialogTitle>Baixa em lote registrada</DialogTitle><DialogDescription>Deseja imprimir o comprovante das {reciboLote?.parcelas.length} parcelas agora? Você também pode imprimir cada parcela depois pelo botão Recibo.</DialogDescription></DialogHeader>
+        <DialogFooter><Button type="button" variant="outline" onClick={() => setReciboLote(null)}>Imprimir depois</Button><Button type="button" onClick={() => { if (reciboLote) imprimirReciboMensalidades(reciboLote.parcelas, aluno, reciboLote.dados); setReciboLote(null); }}>Imprimir comprovante</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 

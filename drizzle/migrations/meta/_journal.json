@@ -232,6 +232,13 @@
       "when": 1795571499030,
       "tag": "0032_prestador_payment_date_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798048854858,
+      "tag": "0033_mensalidades_baixar_lote",
+      "breakpoints": true
     }
   ]
 }

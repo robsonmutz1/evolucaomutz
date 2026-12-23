@@ -80,6 +80,26 @@ export const baixarMensalidade = createServerFn({ method: 'POST' }).middleware([
     return { success: true };
   });
 
+export const baixarMensalidadesLote = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .inputValidator((i: { itens: { id: string; valor: number }[]; data: string; forma: string; banco: string; conta_id: string | null }) => {
+    if (!Array.isArray(i.itens) || i.itens.length < 2 || i.itens.length > 60) throw new Error('Selecione pelo menos duas parcelas em aberto para baixa em lote.');
+    const seen = new Set<string>();
+    const itens = i.itens.map((x) => {
+      const valor = Math.round(Number(x.valor) * 100) / 100;
+      if (!x.id || seen.has(x.id) || !valorOk(valor) || valor <= 0) throw new Error('Informe valores válidos para as parcelas.');
+      seen.add(x.id);
+      return { id: x.id, valor };
+    });
+    if (!dataValida(i.data)) throw new Error('Informe uma data válida.');
+    const forma = String(i.forma ?? '').trim().slice(0, 60);
+    if (!forma) throw new Error('Informe a forma de pagamento.');
+    return { itens, data: i.data, forma, banco: String(i.banco ?? '').trim().slice(0, 80), conta_id: i.conta_id };
+  }).handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc('mensalidades_baixar_lote', { p_itens: data.itens, p_data: data.data, p_forma: data.forma, p_banco: data.banco, p_conta: data.conta_id as string });
+    if (error) throw new Error(error.code === 'P0001' ? error.message : 'Não foi possível dar baixa nas parcelas selecionadas.');
+    return { success: true, quantidade: data.itens.length };
+  });
+
 export const estornarMensalidade = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((i: { id: string }) => i).handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc('mensalidade_estornar', { p_id: data.id });

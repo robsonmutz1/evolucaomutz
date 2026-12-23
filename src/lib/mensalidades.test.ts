@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compararParcelas, type Parcela, diaSeguinteAoDesconto, gerarParcelas, gerarParcelasExtras, valorSugerido, valorParaBaixa, valorComDesconto, regraDesconto, vencimentoNoMes, origensDosUltimos } from './mensalidades';
+import { compararParcelas, distribuirValorLote, type Parcela, diaSeguinteAoDesconto, gerarParcelas, gerarParcelasExtras, valorSugerido, valorParaBaixa, valorComDesconto, regraDesconto, vencimentoNoMes, origensDosUltimos } from './mensalidades';
 const desc = { descontoTipo: 'percentual' as const, desconto: 10, diaLimiteDesconto: 5 };
 describe('mensalidades', () => {
   it('ordena pagas pela data e horário da baixa, não pela criação ou vencimento da parcela', () => {
@@ -74,6 +74,19 @@ describe('mensalidades', () => {
   });
   it('não inventa desconto quando não configurado', () => {
     expect(valorParaBaixa({ tipo: 'mensalidade', referencia: '2026-12', vencimento: '2026-12-06', valor: 200 }, undefined, '2026-11-03')).toBe(200);
+  });
+  it('divide baixa em lote de 4 parcelas de 200 pagas por 800 ou com desconto mantendo soma exata', () => {
+    const quatro = [{ id: '1', valor: 200 }, { id: '2', valor: 200 }, { id: '3', valor: 200 }, { id: '4', valor: 200 }];
+    expect(distribuirValorLote(quatro, 800)).toEqual([{ id: '1', valor: 200 }, { id: '2', valor: 200 }, { id: '3', valor: 200 }, { id: '4', valor: 200 }]);
+    const tres = [{ id: 'a', valor: 200 }, { id: 'b', valor: 200 }, { id: 'c', valor: 200 }];
+    const div = distribuirValorLote(tres, 500);
+    expect(div.map((x) => x.valor)).toEqual([166.67, 166.66, 166.67]);
+    expect(Math.round(div.reduce((s, x) => s + x.valor * 100, 0))).toBe(50000);
+  });
+  it('rejeita baixa em lote com menos de duas parcelas ou valor inválido', () => {
+    expect(() => distribuirValorLote([{ id: '1', valor: 200 }], 200)).toThrow();
+    expect(() => distribuirValorLote([{ id: '1', valor: 200 }, { id: '2', valor: 200 }], 0)).toThrow();
+    expect(() => distribuirValorLote([{ id: '1', valor: 200 }, { id: '2', valor: 200 }], 0.01)).toThrow();
   });
   it('conta origens dos últimos N alunos no período', () => {
     const al = [{ dataMatricula: '2026-01-01', origem_lead: 'Vídeo' }, { dataMatricula: '2026-02-01', origem_lead: 'Vídeo' }, { dataMatricula: '2026-03-01', origem_lead: 'Google' }, { dataMatricula: '2025-12-01', origem_lead: 'Vídeo' }];

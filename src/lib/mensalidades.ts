@@ -102,6 +102,29 @@ export function valorParaBaixa(p: Pick<Parcela, 'tipo' | 'referencia' | 'valor' 
 export const emAtraso = (p: Pick<Parcela, 'situacao' | 'vencimento'>, hoje: string) => p.situacao === 'aberta' && p.vencimento < hoje;
 export const rotuloParcela = (p: Pick<Parcela, 'tipo' | 'parcela'>) => (p.tipo === 'matricula' ? 'Matrícula' : `Parcela ${p.parcela}`);
 
+/** Splits a bulk payment total across 2+ installments proportionally in integer cents, preserving the exact total. */
+export function distribuirValorLote(parcelas: Pick<Parcela, 'id' | 'valor'>[], total: number): { id: string; valor: number }[] {
+  const n = parcelas.length;
+  if (n < 2) throw new Error('Selecione pelo menos duas parcelas em aberto.');
+  const totalCent = Math.round(total * 100);
+  if (!Number.isFinite(total) || total <= 0 || Math.abs(totalCent - total * 100) > 1e-6 || totalCent < n) {
+    throw new Error('Informe um valor total válido para as parcelas selecionadas.');
+  }
+  const pesos = parcelas.map((p) => (Number.isFinite(p.valor) && p.valor > 0 ? Math.round(p.valor * 100) : 100));
+  const pesoTotal = pesos.reduce((s, w) => s + w, 0);
+  let acumuladoPeso = 0;
+  let alocado = 0;
+  return parcelas.map((p, i) => {
+    if (i === n - 1) return { id: p.id, valor: (totalCent - alocado) / 100 };
+    acumuladoPeso += pesos[i] ?? 100;
+    const alvo = Math.round((totalCent * acumuladoPeso) / pesoTotal) - alocado;
+    const restanteMinimo = n - 1 - i;
+    const cent = Math.min(totalCent - alocado - restanteMinimo, Math.max(1, alvo));
+    alocado += cent;
+    return { id: p.id, valor: cent / 100 };
+  });
+}
+
 /** Counts lead origins among the last N students (by enrollment date) inside an optional period. */
 export function origensDosUltimos<T extends { dataMatricula: string; origem_lead?: string | null }>(alunos: T[], n: number, de: string, ate: string) {
   const sel = alunos.filter((a) => a.dataMatricula && (!de || a.dataMatricula >= de) && (!ate || a.dataMatricula <= ate))
