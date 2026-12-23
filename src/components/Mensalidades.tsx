@@ -223,7 +223,7 @@ export function PainelMensalidades({ alunos }: { alunos: Aluno[] }) {
     if (de && d < de) return false; if (ate && d > ate) return false;
     if (q) { const a = porId.get(p.aluno_id); if (!a || ![a.nome, a.codigo, a.responsavel, a.outro_responsavel].some((t) => (t ?? '').toLowerCase().includes(q))) return false; }
     return true;
-  }).sort((a, b) => compararParcelas(a, b, horarios)).slice(0, 500);
+  }).sort((a, b) => compararParcelas(a, b, horarios, sit === 'paga' ? 'baixa' : 'vencimento')).slice(0, 500);
   const soma = (f: (p: Parcela) => boolean, v: (p: Parcela) => number) => brl(Math.round(todas.filter(f).reduce((s, p) => s + v(p), 0) * 100) / 100);
   const mes = hoje.slice(0, 7);
   return <div className="space-y-4">

@@ -8,6 +8,17 @@ describe('mensalidades', () => {
     const horarios = new Map([['l1','2026-12-07T15:00:00Z'],['l2','2026-12-07T16:00:00Z']]);
     expect(rows.sort((a,b)=>compararParcelas(a,b,horarios)).map(p=>p.id)).toEqual(['b','z','a','aberta-antiga','aberta']);
   });
+  it('no modo vencimento ordena meses em ordem cronológica mesmo misturando pagas e em aberto', () => {
+    const base: Parcela = {id:'p1',aluno_id:'aluno',tipo:'mensalidade',parcela:1,referencia:'2026-11',vencimento:'2026-11-10',valor:150,situacao:'paga',data_pagamento:'2026-11-09',valor_pago:150,forma_pagamento:'Boleto',banco:'Cora',conta_id:null,lancamento_id:'l1',observacao:null,created_at:'2026-11-01T00:00:00Z'};
+    const rows: Parcela[] = [
+      {...base,id:'p2',parcela:2,referencia:'2026-12',vencimento:'2026-12-10',data_pagamento:'2026-12-15',lancamento_id:'l2'},
+      base,
+      {...base,id:'p4',parcela:4,referencia:'2027-02',vencimento:'2027-02-10',situacao:'aberta',data_pagamento:null,lancamento_id:null},
+      {...base,id:'p3',parcela:3,referencia:'2027-01',vencimento:'2027-01-10',situacao:'aberta',data_pagamento:null,lancamento_id:null},
+    ];
+    const horarios = new Map([['l1','2026-11-09T10:00:00Z'],['l2','2026-12-15T10:00:00Z']]);
+    expect(rows.sort((a,b)=>compararParcelas(a,b,horarios,'vencimento')).map(p=>p.referencia)).toEqual(['2026-11','2026-12','2027-01','2027-02']);
+  });
   it('adiciona parcelas de outro curso sem substituir as mensalidades de informática de 150', () => {
     const original = gerarParcelas({ primeiraCobranca: '2026-11', qtd: 3, dia: 11, valor: 150 });
     const extras = gerarParcelasExtras({ primeiroVencimento: '2026-11-16', qtd: 2, valor: 80 });

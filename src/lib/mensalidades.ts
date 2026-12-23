@@ -11,7 +11,10 @@ export type Parcela = {
 export type NovaParcela = Pick<Parcela, 'tipo' | 'parcela' | 'referencia' | 'vencimento' | 'valor'>;
 
 /** Paid rows use the linked income's creation time, never the installment creation or edit time. */
-export function compararParcelas(a: Parcela, b: Parcela, horarios: ReadonlyMap<string, string>) {
+export function compararParcelas(a: Parcela, b: Parcela, horarios: ReadonlyMap<string, string>, modo: 'baixa' | 'vencimento' = 'baixa') {
+  if (modo === 'vencimento') {
+    return a.vencimento.localeCompare(b.vencimento) || a.referencia.localeCompare(b.referencia) || a.parcela - b.parcela || a.id.localeCompare(b.id);
+  }
   if (a.situacao === 'paga' && b.situacao === 'paga') {
     return (b.data_pagamento ?? '').localeCompare(a.data_pagamento ?? '')
       || (horarios.get(b.lancamento_id ?? '') ?? '').localeCompare(horarios.get(a.lancamento_id ?? '') ?? '')
